@@ -126,19 +126,21 @@ download_nhd_internal <- function(bucket, file_list_snip, prefix, nhd_dir, hu_li
 
         if(is.null(hgf_download(url, out_file))) return(NULL)
 
-        tryCatch({zip::unzip(out_file, exdir = out[length(out)])},
+        # zip (3.0.2) and utils::unzip (before R 4.5.1) write an entry with a
+        # ".." component outside exdir, so look at the listing before extracting.
+        entries <- try(zip::zip_list(out_file)$filename, silent = TRUE)
+        if(inherits(entries, "try-error")) {
+          entries <- try(utils::unzip(out_file, list = TRUE)$Name, silent = TRUE)
+        }
+
+        if(!inherits(entries, "try-error") && any(zip_entry_escapes(entries))) {
+          warning("not extracting\n", out_file,
+                  "\nit has entries that would be written outside the target directory.",
+                  immediate. = TRUE)
+        } else tryCatch({zip::unzip(out_file, exdir = out[length(out)])},
                  error = function(e) {
                    warning("error unzipping with zip::unzip \n",
                            out_file, "\n", e, "\ntrying a different way", immediate. = TRUE)
-                   # zip::unzip refuses entries that would be written outside
-                   # exdir. utils::unzip does not, so check before using it.
-                   entries <- try(utils::unzip(out_file, list = TRUE)$Name, silent = TRUE)
-                   if(!inherits(entries, "try-error") && any(zip_entry_escapes(entries))) {
-                     warning("not extracting\n", out_file,
-                             "\nit has entries that would be written outside the target directory.",
-                             immediate. = TRUE)
-                     return(invisible(NULL))
-                   }
                    files <- if(inherits(entries, "try-error")) entries else
                      try(utils::unzip(out_file, exdir = out[length(out)]))
                    if(!inherits(files, "try-error")) {

@@ -119,7 +119,7 @@ test_that("zip entries that leave the extraction directory are detected", {
                c(FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE))
 })
 
-test_that("the unzip fallback does not extract an archive with a '..' entry", {
+test_that("an archive with a '..' entry is not extracted", {
   src <- tempfile()
   dir.create(file.path(src, "xx"), recursive = TRUE)
   writeLines("escaped", file.path(src, "xx", "escaped.txt"))

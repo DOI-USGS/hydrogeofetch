@@ -16,9 +16,7 @@ tests/testthat/data/03
 pkgdown
 .gitlab-ci.yml
 .github
-Dockerfile
 data-raw
-.dockerignore
 ^.*Rplots.pdf$
 README.Rmd
 cran-comments.md

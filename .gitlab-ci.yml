@@ -18,7 +18,11 @@ workflow:
     - chs-shared
   image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/rocker/geospatial:latest
   before_script:
-    - wget --no-check-certificate -O /usr/local/share/ca-certificates/DOIRootCA2.crt https://raw.githubusercontent.com/dblodgett-usgs/hydrogeoenv/master/linux/DOIRootCA2.cer
+    # The DOI root CA is fetched without TLS verification, so the URL names a
+    # fixed commit and the sha256 check fails the job if the file differs.
+    # Update both when the DOI root CA is reissued.
+    - wget --no-check-certificate -O /usr/local/share/ca-certificates/DOIRootCA2.crt https://raw.githubusercontent.com/dblodgett-usgs/hydrogeoenv/b065e0723da6eb87344e13ca74bc82eb663819c6/linux/DOIRootCA2.cer
+    - echo "7d90716423db2114339097a59dbb0a7290e4fbbca90ba09fe4f4146c1d05017c  /usr/local/share/ca-certificates/DOIRootCA2.crt" | sha256sum -c -
     - chmod 644 /usr/local/share/ca-certificates/DOIRootCA2.crt && update-ca-certificates
     - apt-get update
     - apt-get install -y --no-install-recommends p7zip-full qpdf pandoc curl

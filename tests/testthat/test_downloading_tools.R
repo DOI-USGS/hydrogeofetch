@@ -111,3 +111,61 @@ test_that("get_split_catchment keeps its boundary advice on a transient failure"
   expect_null(out)
   expect_true(any(grepl("get_raindrop_trace", msgs)))
 })
+
+test_that("zip entries that leave the extraction directory are detected", {
+  entries <- c("a.gdb/b", "a..b/c", "a/../../b", "../b", "..\\b", "/etc/x",
+               "C:/x", "\\\\host\\x")
+  expect_equal(zip_entry_escapes(entries),
+               c(FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE))
+})
+
+test_that("the unzip fallback does not extract an archive with a '..' entry", {
+  src <- tempfile()
+  dir.create(file.path(src, "xx"), recursive = TRUE)
+  writeLines("escaped", file.path(src, "xx", "escaped.txt"))
+  bad <- tempfile(fileext = ".zip")
+  zip::zip(bad, "xx/escaped.txt", root = src)
+
+  # rename the entry from xx/escaped.txt to ../escaped.txt in the local header
+  # and the central directory
+  bytes <- readBin(bad, "raw", file.size(bad))
+  for(p in grepRaw("xx/escaped.txt", bytes, fixed = TRUE, all = TRUE)) {
+    bytes[p + 0:1] <- charToRaw("..")
+  }
+  writeBin(bytes, bad)
+
+  local_mocked_bindings(
+    read_xml = function(...) xml2::read_xml(
+      "<r><Key>StagedProducts/Hydrography/NHDPlusHR/Beta/GDB/NHDPLUS_H_0101_HU4_GDB.zip</Key></r>"),
+    hgf_download = function(url, path, ...) { file.copy(bad, path); path }
+  )
+
+  nhd_dir <- file.path(tempfile(), "nhd")
+  w <- capture_warnings(download_nhdplushr(nhd_dir, "01"))
+
+  expect_true(any(grepl("outside the target directory", w, fixed = TRUE,
+                        useBytes = TRUE)))
+  expect_false(file.exists(file.path(nhd_dir, "escaped.txt")))
+  expect_length(list.files(nhd_dir, recursive = TRUE), 0)
+})
+
+test_that("download_nhdplusv2 extracts into a directory with a space in its name", {
+  z <- tryCatch(check7z(), error = function(e) NULL)
+  skip_if(is.null(z), "7zip not available")
+
+  gdb <- file.path(tempfile(), "NHDPlus_space.gdb")
+  dir.create(gdb, recursive = TRUE)
+  writeLines("x", file.path(gdb, "a.txt"))
+
+  outdir <- file.path(tempfile(), "out dir & more")
+  dir.create(outdir, recursive = TRUE)
+  system2(z, c("a", shQuote(file.path(outdir, "NHDPlus_space.7z")), shQuote(gdb)),
+          stdout = FALSE)
+
+  out <- suppressMessages(
+    download_nhdplusv2(outdir, url = "https://example.org/NHDPlus_space.7z",
+                       progress = FALSE))
+
+  expect_true(file.exists(file.path(outdir, "NHDPlus_space.gdb", "a.txt")))
+  expect_match(out, "NHDPlus_space.gdb", fixed = TRUE)
+})

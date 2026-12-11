@@ -126,11 +126,23 @@ download_nhd_internal <- function(bucket, file_list_snip, prefix, nhd_dir, hu_li
 
         if(is.null(hgf_download(url, out_file))) return(NULL)
 
-        tryCatch({zip::unzip(out_file, exdir = out[length(out)])},
+        # zip (3.0.2) and utils::unzip (before R 4.5.1) write an entry with a
+        # ".." component outside exdir, so look at the listing before extracting.
+        entries <- try(zip::zip_list(out_file)$filename, silent = TRUE)
+        if(inherits(entries, "try-error")) {
+          entries <- try(utils::unzip(out_file, list = TRUE)$Name, silent = TRUE)
+        }
+
+        if(!inherits(entries, "try-error") && any(zip_entry_escapes(entries))) {
+          warning("not extracting\n", out_file,
+                  "\nit has entries that would be written outside the target directory.",
+                  immediate. = TRUE)
+        } else tryCatch({zip::unzip(out_file, exdir = out[length(out)])},
                  error = function(e) {
                    warning("error unzipping with zip::unzip \n",
                            out_file, "\n", e, "\ntrying a different way", immediate. = TRUE)
-                   files <- try(utils::unzip(out_file, exdir = out[length(out)]))
+                   files <- if(inherits(entries, "try-error")) entries else
+                     try(utils::unzip(out_file, exdir = out[length(out)]))
                    if(!inherits(files, "try-error")) {
                      warning("Success with utils::unzip", immediate. = TRUE)
                    } else {
@@ -146,6 +158,14 @@ download_nhd_internal <- function(bucket, file_list_snip, prefix, nhd_dir, hu_li
     }
   }
   return(out)
+}
+
+#' @noRd
+#' @description TRUE for zip entry names that are absolute paths or that climb
+#' out of the extraction directory with a ".." component.
+zip_entry_escapes <- function(x) {
+  grepl("^([A-Za-z]:|[/\\\\])", x) |
+    vapply(strsplit(x, "[/\\\\]"), function(p) ".." %in% p, logical(1))
 }
 
 #' @title Download seamless National Hydrography Dataset Version 2 (NHDPlusV2)
@@ -197,7 +217,11 @@ download_nhdplusv2 <- function(outdir,
 
     message("Extracting data ...")
 
-    system(paste0(shQuote(try_7z), " -o", path.expand(outdir), " x ", file),
+    # each path is quoted so a space or shell character in outdir stays inside
+    # one argument
+    system(paste(shQuote(try_7z),
+                 shQuote(paste0("-o", normalizePath(outdir, winslash = "/"))),
+                 "x", shQuote(path.expand(file))),
            intern = TRUE)
 
   }

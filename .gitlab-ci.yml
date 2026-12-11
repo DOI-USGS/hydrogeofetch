@@ -18,11 +18,11 @@ workflow:
     - chs-shared
   image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/rocker/geospatial:latest
   before_script:
-    # The DOI root CA is fetched without TLS verification, so the URL names a
-    # fixed commit and the sha256 check fails the job if the file differs.
-    # Update both when the DOI root CA is reissued.
-    - wget --no-check-certificate -O /usr/local/share/ca-certificates/DOIRootCA2.crt https://raw.githubusercontent.com/dblodgett-usgs/hydrogeoenv/b065e0723da6eb87344e13ca74bc82eb663819c6/linux/DOIRootCA2.cer
-    - echo "7d90716423db2114339097a59dbb0a7290e4fbbca90ba09fe4f4146c1d05017c  /usr/local/share/ca-certificates/DOIRootCA2.crt" | sha256sum -c -
+    # The DOI root CA comes from an internal USGS host, so this only works on
+    # runners inside the DOI network. The fingerprint check fails the job if it
+    # is not the expected certificate; update it when the CA is reissued.
+    - wget -O /usr/local/share/ca-certificates/DOIRootCA2.crt https://apps-int.usgs.gov/ssl/DOIRootCA2.cer
+    - openssl x509 -in /usr/local/share/ca-certificates/DOIRootCA2.crt -noout -fingerprint -sha256 | grep -q -i '=58:37:22:31:01:3F:41:4E:C3:31:05:90:4D:D0:A4:30:37:55:D0:2F:DE:CE:F4:8B:DB:8D:53:E4:F1:BB:34:D7$'
     - chmod 644 /usr/local/share/ca-certificates/DOIRootCA2.crt && update-ca-certificates
     - apt-get update
     - apt-get install -y --no-install-recommends p7zip-full qpdf pandoc curl

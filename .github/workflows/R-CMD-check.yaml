@@ -13,6 +13,10 @@ permissions: read-all
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
+    # id-token lets the Codecov upload authenticate by OIDC; no upload token is stored.
+    permissions:
+      contents: read
+      id-token: write
     env:
       R_REMOTES_NO_ERRORS_FROM_WARNINGS: true
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -40,7 +44,7 @@ jobs:
             use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
-          extra-packages: any::rcmdcheck, any::covr, github::DOI-USGS/hydroloom
+          extra-packages: any::rcmdcheck, any::covr, any::xml2, github::DOI-USGS/hydroloom
           needs: check, coverage
 
       - uses: r-lib/actions/check-r-package@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
@@ -48,5 +52,13 @@ jobs:
           upload-snapshots: true
 
       - name: Test coverage
-        run: covr::codecov()
+        run: covr::to_cobertura(covr::package_coverage())
         shell: Rscript {0}
+
+      # Fork pull requests get no OIDC token; Codecov accepts those without one.
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+          files: ./cobertura.xml
+          disable_search: true
+          fail_ci_if_error: true

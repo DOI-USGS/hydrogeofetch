@@ -30,7 +30,7 @@ jobs:
       # that runs here cannot change without a commit to this file. The trailing
       # comment names the tag the SHA was taken from. Dependabot
       # (.github/dependabot.yml) opens pull requests to update them.
-      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
 

@@ -56,7 +56,7 @@ jobs:
         shell: Rscript {0}
 
       # Fork pull requests get no OIDC token; Codecov accepts those without one.
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
           files: ./cobertura.xml
